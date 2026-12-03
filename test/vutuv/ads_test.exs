@@ -1,5 +1,7 @@
 defmodule Vutuv.AdsTest do
-  use Vutuv.DataCase, async: true
+  # Sync, like every module that books ad days: `ads.day` carries a unique
+  # index, and two async files booking the same day deadlocked (40P01).
+  use Vutuv.DataCase, async: false
   import Vutuv.MailboxHelpers
 
   alias Vutuv.Accounts.User

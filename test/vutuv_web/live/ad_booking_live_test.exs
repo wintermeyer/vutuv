@@ -6,7 +6,9 @@ defmodule VutuvWeb.AdBookingLiveTest do
   typed, a calendar that works in the block being bought, and a booking that is
   the same purchase `Vutuv.Ads` makes from anywhere else.
   """
-  use VutuvWeb.ConnCase, async: true
+  # Sync, like every module that books ad days: `ads.day` carries a unique
+  # index, and two async files booking the same day deadlocked (40P01).
+  use VutuvWeb.ConnCase, async: false
 
   import Phoenix.LiveViewTest
   import Vutuv.MailboxHelpers

@@ -5,7 +5,9 @@ defmodule Vutuv.Ads.DiscountsTest do
   The rules being pinned are the ones that decide money: what a code is worth,
   who may use it, how often, and the two moments a booking gives it back.
   """
-  use Vutuv.DataCase, async: true
+  # Sync, like every module that books ad days: `ads.day` carries a unique
+  # index, and two async files booking the same day deadlocked (40P01).
+  use Vutuv.DataCase, async: false
   import Vutuv.MailboxHelpers
 
   alias Vutuv.Ads
