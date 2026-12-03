@@ -3,9 +3,15 @@ defmodule Vutuv.Posts.PostReviewsTest do
   The review sidecar through the Posts context: create/update/delete a post
   with review attrs, the partial-update semantics (no :review key = leave it
   alone), and the cover fetch pipeline with stubbed HTTP.
+
+  Sync because the fetch tests flip `:fetch_book_metadata` (and the
+  `*_req_options` stubs) globally. `ReviewCovers.reconcile/1` reads that flag
+  on every post create, so an async neighbour writing a book review started a
+  real fetch that overwrote its edition details (`AgentDocsDriftTest` lost
+  "Addison-Wesley" on CI).
   """
 
-  use Vutuv.DataCase, async: true
+  use Vutuv.DataCase, async: false
 
   import Vutuv.Factory
 
