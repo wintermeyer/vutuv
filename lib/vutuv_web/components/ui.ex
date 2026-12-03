@@ -52,7 +52,7 @@ defmodule VutuvWeb.UI do
   attr(:max, :integer, required: true)
 
   def char_count(assigns) do
-    assigns = assign(assigns, :used, String.length(to_string(assigns.value)))
+    assigns = assign(assigns, :used, char_count_used(assigns.value))
 
     ~H"""
     <p
@@ -69,6 +69,12 @@ defmodule VutuvWeb.UI do
       <span aria-hidden="true" class="hidden group-data-[over=true]/count:inline">⚠</span>
     </p>
     """
+  end
+
+  # The same count `wireCharCounter` in app.js and `Vutuv.LengthValidation`
+  # make: codepoints of the NFC form, which is what varchar(n) measures.
+  defp char_count_used(value) do
+    value |> to_string() |> String.normalize(:nfc) |> String.codepoints() |> length()
   end
 
   @doc """

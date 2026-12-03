@@ -5,7 +5,9 @@ defmodule Vutuv.ExportTest do
   follow*, and the connection-request email opt-in is gone, so the export must
   reflect that model rather than the dropped `connections` table.
   """
-  use Vutuv.DataCase, async: true
+  # Sync, like every module that books ad days: `ads.day` carries a unique
+  # index, and two async files booking the same day deadlocked (40P01).
+  use Vutuv.DataCase, async: false
   alias Vutuv.Export
 
   test "a conversation with another network names the account on both sides" do

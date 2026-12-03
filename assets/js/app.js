@@ -3137,7 +3137,8 @@ onReady(setupBrowserNotifications)
 // readout to its over-limit state (red, ⚠ instead of ✓) so they can tell at a
 // glance whether they trimmed enough before submitting. Server-side
 // validate_length stays the source of truth — this only spares a round-trip.
-// Counts code points (not UTF-16 units) so an emoji or astral char reads as one.
+// Counts code points of the NFC form, which is what the server stores and what
+// varchar(n) counts: a pasted decomposed "ä" reads as one, a family emoji as five.
 function wireCharCounter(wrap) {
   if (!once(wrap, "charCounter")) return
   const input = wrap.querySelector("[data-char-count-input]")
@@ -3147,7 +3148,7 @@ function wireCharCounter(wrap) {
   if (!input || !readout || !output || !max) return
 
   const update = () => {
-    const used = [...input.value].length
+    const used = [...input.value.normalize("NFC")].length
     output.textContent = used
     readout.dataset.over = String(used > max)
   }

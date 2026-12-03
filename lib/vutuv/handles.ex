@@ -18,7 +18,8 @@ defmodule Vutuv.Handles do
       owner tables directly and never touches this module.
   """
 
-  import Ecto.Changeset
+  import Ecto.Changeset, except: [validate_length: 3]
+  import Vutuv.LengthValidation
   import Ecto.Query, only: [from: 2]
 
   alias Vutuv.Accounts.Handle

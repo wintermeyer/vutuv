@@ -31,6 +31,33 @@ defmodule Vutuv.Accounts.UserTest do
     assert Ecto.Changeset.get_change(changeset, :headline) == "Kochen und Laufen"
   end
 
+  # A tagline pasted on a Mac often arrives with decomposed umlauts ("a" plus a
+  # combining diaeresis). validate_length counted graphemes while varchar(255)
+  # counts codepoints, so a 252-character tagline passed the check and the
+  # update raised 22001: a member saw the error page instead of a field error.
+  describe "tagline length against the varchar(255) column" do
+    test "a decomposed tagline at the cap is composed and saved" do
+      user = insert(:user)
+      headline = String.duplicate(String.normalize("Geschäftsführer ", :nfd), 20)
+      headline = headline |> String.slice(0, 255) |> String.trim()
+      assert length(String.codepoints(headline)) > 255
+
+      assert {:ok, saved} = Repo.update(User.changeset(user, %{"headline" => headline}))
+      assert saved.headline == String.normalize(headline, :nfc)
+      assert String.length(saved.headline) == String.length(headline)
+    end
+
+    test "a tagline of emoji sequences over the cap is refused, not raised" do
+      # Each family emoji is one grapheme and five codepoints.
+      headline = String.duplicate("👨‍👩‍👧", 60)
+      assert String.length(headline) == 60
+
+      changeset = User.changeset(insert(:user), %{"headline" => headline})
+      refute changeset.valid?
+      assert {"should be at most %{count} character(s)", _} = changeset.errors[:headline]
+    end
+  end
+
   test "changeset ignores email params (emails change only via the PIN flow)" do
     changeset = User.changeset(%User{}, @invalid_email_attrs)
     assert changeset.valid?

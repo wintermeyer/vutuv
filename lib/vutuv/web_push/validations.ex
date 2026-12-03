@@ -10,7 +10,8 @@ defmodule Vutuv.WebPush.Validations do
   refactor away from losing.
   """
 
-  import Ecto.Changeset
+  import Ecto.Changeset, except: [validate_length: 3]
+  import Vutuv.LengthValidation
 
   alias Vutuv.Ssrf
   alias Vutuv.WebPush

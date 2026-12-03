@@ -70,6 +70,11 @@ defmodule Vutuv.ChangesetHelpers do
   left blank to `nil` so a whitespace-only entry counts as absent for
   `validate_required`. Run it right after `cast/3`, before the length
   validations, so they measure the trimmed value.
+
+  The value is also composed to Unicode NFC. Text pasted on a Mac often holds
+  decomposed umlauts ("a" plus a combining diaeresis), two codepoints where
+  the member sees one character, so without this a tagline the counter shows
+  well under its cap is refused by the codepoint count `varchar` enforces.
   """
   def trim_fields(changeset, fields) do
     Enum.reduce(fields, changeset, fn field, acc ->
@@ -78,7 +83,7 @@ defmodule Vutuv.ChangesetHelpers do
   end
 
   defp trim_or_nil(value) when is_binary(value) do
-    case String.trim(value) do
+    case value |> String.trim() |> String.normalize(:nfc) do
       "" -> nil
       trimmed -> trimmed
     end
