@@ -26,6 +26,7 @@ defmodule Vutuv.Organizations do
   alias Vutuv.Fediverse
   alias Vutuv.Handles
   alias Vutuv.Images
+  alias Vutuv.LengthValidation
   alias Vutuv.Moderation.ImageScans
   alias Vutuv.Notifications.Emailer
   alias Vutuv.Organizations.Organization
@@ -944,7 +945,7 @@ defmodule Vutuv.Organizations do
     organization_changeset =
       changeset
       |> Ecto.Changeset.put_change(:slug, slug)
-      |> Ecto.Changeset.validate_length(:slug, max: 255)
+      |> LengthValidation.validate_length(:slug, max: 255)
       |> Ecto.Changeset.unique_constraint(:slug)
 
     Ecto.Multi.new()

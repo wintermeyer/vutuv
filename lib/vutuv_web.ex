@@ -10,7 +10,8 @@ defmodule VutuvWeb do
       @foreign_key_type Vutuv.UUIDv7
 
       import Ecto, only: [assoc: 2, build_assoc: 2, build_assoc: 3]
-      import Ecto.Changeset
+      import Ecto.Changeset, except: [validate_length: 3]
+      import Vutuv.LengthValidation
       import Ecto.Query, only: [from: 1, from: 2]
     end
   end
