@@ -35,6 +35,27 @@ defmodule Vutuv.ReportsTest do
     )
   end
 
+  # The top bar's figure lives in a global atomic cell; borrow it for one test.
+  defp put_people_total(total) do
+    key = {Vutuv.PeopleCounter, :ref}
+    previous = :persistent_term.get(key, nil)
+    ref = :atomics.new(2, signed: false)
+    :atomics.put(ref, 1, total)
+    :persistent_term.put(key, ref)
+
+    on_exit(fn ->
+      if previous, do: :persistent_term.put(key, previous), else: :persistent_term.erase(key)
+    end)
+  end
+
+  defp preheader(email) do
+    email.html_body
+    |> LazyHTML.from_document()
+    |> LazyHTML.query("span.preheader")
+    |> LazyHTML.text()
+    |> String.trim()
+  end
+
   describe "daily/1" do
     test "tallies each metric for the Berlin day, ignoring other days and unconfirmed sign-ups" do
       # Registrations: two PIN-confirmed on the day count; the unconfirmed
@@ -143,16 +164,16 @@ defmodule Vutuv.ReportsTest do
   describe "deliver_daily_email/1" do
     test "mails the operator a German report when the day had activity" do
       insert(:post, at(@on_day))
+      put_people_total(60_023)
 
       assert {:ok, report} = Reports.deliver_daily_email(@date)
       assert report.posts == 1
 
       assert_email_sent(fn email ->
         assert {"Stefan Wintermeyer", "sw@wintermeyer-consulting.de"} = hd(email.to)
-        assert email.subject =~ "Tagesbericht"
-        assert email.subject =~ "15.01.2026"
-        # The subject now carries the non-zero number(s).
-        assert email.subject =~ "1 Beitrag"
+        assert email.subject == "0 neu · 60.023 gesamt · 1 Post · vutuv 15.01.2026"
+        assert email.text_body =~ ~r/Personen insgesamt: +60\.023\nNeue Beiträge: +1\n/
+        assert email.html_body =~ "60.023"
         assert email.text_body =~ "Neue Beiträge"
         assert email.text_body =~ "Fediverse-Follower"
         assert email.text_body =~ "Zustellbarkeit"
@@ -218,7 +239,8 @@ defmodule Vutuv.ReportsTest do
       assert report.fediverse_followers == 2
 
       assert_email_sent(fn email ->
-        assert email.subject =~ "2 neue Fediverse-Follower"
+        # Not one of the subject's three figures, so the preview line has it.
+        assert preheader(email) == "2 neue Fediverse-Follower"
         assert email.text_body =~ organization.name
         assert email.text_body =~ "##{tag.name}"
         assert email.text_body =~ "/tags/#{tag.slug}"
@@ -280,16 +302,30 @@ defmodule Vutuv.ReportsTest do
   end
 
   describe "email_subject/1" do
-    test "lists only the non-zero metrics, with singular/plural German labels" do
-      report = %DailyReport{date: @date, registrations: 1, posts: 3, freezes: 1}
+    test "leads with new accounts, people total and posts, grouped the German way" do
+      report = %DailyReport{date: @date, registrations: 12, posts: 1_034, people_total: 60_023}
 
       assert DailyReport.email_subject(report) ==
-               "vutuv Tagesbericht 15.01.2026: 1 Registrierung, 3 Beiträge, 1 eingefrorenes Konto"
+               "12 neu · 60.023 gesamt · 1.034 Posts · vutuv 15.01.2026"
     end
 
-    test "omits the zero metrics entirely" do
-      report = %DailyReport{date: @date, bounces: 2}
-      assert DailyReport.email_subject(report) == "vutuv Tagesbericht 15.01.2026: 2 Bounces"
+    test "keeps the zeros but leaves out a total it does not know" do
+      for total <- [nil, 0] do
+        report = %DailyReport{date: @date, bounces: 2, people_total: total}
+        assert DailyReport.email_subject(report) == "0 neu · 0 Posts · vutuv 15.01.2026"
+      end
+    end
+  end
+
+  describe "email_preheader/1" do
+    test "lists the other non-zero metrics, with singular/plural German labels" do
+      report = %DailyReport{date: @date, registrations: 1, posts: 3, likes: 1_200, freezes: 1}
+      assert DailyReport.email_preheader(report) == "1.200 Likes, 1 eingefrorenes Konto"
+    end
+
+    test "names the report when the subject already said everything" do
+      report = %DailyReport{date: @date, posts: 3}
+      assert DailyReport.email_preheader(report) == "Tagesbericht für den 15.01.2026"
     end
   end
 end

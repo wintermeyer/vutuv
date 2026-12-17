@@ -32,6 +32,7 @@ defmodule VutuvWeb.ReportDetails do
   alias Vutuv.Organizations.Organization
   alias Vutuv.Tags.Tag
   alias VutuvWeb.PostTeaser
+  alias VutuvWeb.UI
 
   # Section order + German headings for the email; the admin page keys its own
   # gettext heading off `:key` and ignores `label`.
@@ -65,9 +66,12 @@ defmodule VutuvWeb.ReportDetails do
   end
 
   defp text_section(section, url) do
-    header = "#{section.label}: #{section.count}"
+    header = "#{section.label}: #{UI.delimited_count(section.count)}"
     lines = Enum.map(section.entries, &text_entry(&1, url))
-    more = if section.more > 0, do: ["  … und #{section.more} weitere"], else: []
+
+    more =
+      if section.more > 0, do: ["  … und #{UI.delimited_count(section.more)} weitere"], else: []
+
     Enum.join([header | lines] ++ more, "\n") <> "\n"
   end
 

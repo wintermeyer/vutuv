@@ -1,35 +1,38 @@
-<.email_layout preheader="vutuv Tagesbericht" locale={@locale}>
+<.email_layout preheader={Vutuv.Reports.DailyReport.email_preheader(@report)} locale={@locale}>
   <.email_heading>vutuv Tagesbericht für den {Calendar.strftime(@report.date, "%d.%m.%Y")}</.email_heading>
   <.email_panel>
-    <.email_row label="Neue bestätigte Registrierungen (per PIN)">{@report.registrations}</.email_row>
-    <.email_row label="Neue Beiträge">{@report.posts}</.email_row>
-    <.email_row label="Reposts">{@report.reposts}</.email_row>
-    <.email_row label="Likes">{@report.likes}</.email_row>
-    <.email_row label="Lesezeichen">{@report.bookmarks}</.email_row>
-    <.email_row label="Neue Fediverse-Follower">{@report.fediverse_followers}</.email_row>
+    <.email_row label="Neue bestätigte Registrierungen (per PIN)">{VutuvWeb.UI.delimited_count(@report.registrations)}</.email_row>
+    <.email_row :if={Vutuv.Reports.DailyReport.people_total?(@report)} label="Personen insgesamt">
+      {VutuvWeb.UI.delimited_count(@report.people_total)}
+    </.email_row>
+    <.email_row label="Neue Beiträge">{VutuvWeb.UI.delimited_count(@report.posts)}</.email_row>
+    <.email_row label="Reposts">{VutuvWeb.UI.delimited_count(@report.reposts)}</.email_row>
+    <.email_row label="Likes">{VutuvWeb.UI.delimited_count(@report.likes)}</.email_row>
+    <.email_row label="Lesezeichen">{VutuvWeb.UI.delimited_count(@report.bookmarks)}</.email_row>
+    <.email_row label="Neue Fediverse-Follower">{VutuvWeb.UI.delimited_count(@report.fediverse_followers)}</.email_row>
     <.email_row label="Entfernte Fediverse-Follower (Konto gelöscht)">
-      {@report.fediverse_prunes}
+      {VutuvWeb.UI.delimited_count(@report.fediverse_prunes)}
     </.email_row>
   </.email_panel>
   <.email_p><strong>Zustellbarkeit (E-Mail)</strong></.email_p>
   <.email_panel>
-    <.email_row label="Bounces">{@report.bounces}</.email_row>
-    <.email_row label="Deaktivierte Adressen">{@report.deactivations}</.email_row>
-    <.email_row label="Eingefrorene Konten">{@report.freezes}</.email_row>
-    <.email_row label="Aufgetaute Konten">{@report.thaws}</.email_row>
+    <.email_row label="Bounces">{VutuvWeb.UI.delimited_count(@report.bounces)}</.email_row>
+    <.email_row label="Deaktivierte Adressen">{VutuvWeb.UI.delimited_count(@report.deactivations)}</.email_row>
+    <.email_row label="Eingefrorene Konten">{VutuvWeb.UI.delimited_count(@report.freezes)}</.email_row>
+    <.email_row label="Aufgetaute Konten">{VutuvWeb.UI.delimited_count(@report.thaws)}</.email_row>
   </.email_panel>
   <.email_p><strong>Moderation</strong></.email_p>
   <.email_panel>
-    <.email_row label="Als Spam entfernte Konten">{@report.spam_removals}</.email_row>
+    <.email_row label="Als Spam entfernte Konten">{VutuvWeb.UI.delimited_count(@report.spam_removals)}</.email_row>
     <.email_row label="Automatisch eingefrorene Konten">
-      {@report.link_spam_freezes}
+      {VutuvWeb.UI.delimited_count(@report.link_spam_freezes)}
     </.email_row>
   </.email_panel>
 
   <%= for section <- VutuvWeb.ReportDetails.sections(@report) do %>
     <.email_divider />
     <.email_link_list
-      title={"#{section.label}: #{section.count}"}
+      title={"#{section.label}: #{VutuvWeb.UI.delimited_count(section.count)}"}
       more={section.more}
       items={
         Enum.map(section.entries, fn entry ->

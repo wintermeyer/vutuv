@@ -1,25 +1,26 @@
 vutuv Tagesbericht für den <%= Calendar.strftime(@report.date, "%d.%m.%Y") %>
 ================================================
 
-Neue bestätigte Registrierungen (per PIN): <%= @report.registrations %>
-Neue Beiträge:                              <%= @report.posts %>
-Reposts:                                    <%= @report.reposts %>
-Likes:                                      <%= @report.likes %>
-Lesezeichen:                                <%= @report.bookmarks %>
-Neue Fediverse-Follower:                    <%= @report.fediverse_followers %>
-Entfernte Fediverse-Follower (gelöscht):    <%= @report.fediverse_prunes %>
+Neue bestätigte Registrierungen (per PIN): <%= VutuvWeb.UI.delimited_count(@report.registrations) %>
+<%= if Vutuv.Reports.DailyReport.people_total?(@report) do %>Personen insgesamt:                         <%= VutuvWeb.UI.delimited_count(@report.people_total) %>
+<% end %>Neue Beiträge:                              <%= VutuvWeb.UI.delimited_count(@report.posts) %>
+Reposts:                                    <%= VutuvWeb.UI.delimited_count(@report.reposts) %>
+Likes:                                      <%= VutuvWeb.UI.delimited_count(@report.likes) %>
+Lesezeichen:                                <%= VutuvWeb.UI.delimited_count(@report.bookmarks) %>
+Neue Fediverse-Follower:                    <%= VutuvWeb.UI.delimited_count(@report.fediverse_followers) %>
+Entfernte Fediverse-Follower (gelöscht):    <%= VutuvWeb.UI.delimited_count(@report.fediverse_prunes) %>
 
 Zustellbarkeit (E-Mail)
 -----------------------
-Bounces:                                    <%= @report.bounces %>
-Deaktivierte Adressen:                      <%= @report.deactivations %>
-Eingefrorene Konten:                        <%= @report.freezes %>
-Aufgetaute Konten:                          <%= @report.thaws %>
+Bounces:                                    <%= VutuvWeb.UI.delimited_count(@report.bounces) %>
+Deaktivierte Adressen:                      <%= VutuvWeb.UI.delimited_count(@report.deactivations) %>
+Eingefrorene Konten:                        <%= VutuvWeb.UI.delimited_count(@report.freezes) %>
+Aufgetaute Konten:                          <%= VutuvWeb.UI.delimited_count(@report.thaws) %>
 
 Moderation
 ----------
-Als Spam entfernte Konten:                  <%= @report.spam_removals %>
-Automatisch eingefrorene Konten:            <%= @report.link_spam_freezes %>
+Als Spam entfernte Konten:                  <%= VutuvWeb.UI.delimited_count(@report.spam_removals) %>
+Automatisch eingefrorene Konten:            <%= VutuvWeb.UI.delimited_count(@report.link_spam_freezes) %>
 
 <%= VutuvWeb.ReportDetails.text_block(@report, @url) %>
 Vollständiger Bericht (mit Zeitreise zu anderen Tagen):
