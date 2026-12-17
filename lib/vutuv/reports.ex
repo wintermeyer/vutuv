@@ -21,6 +21,7 @@ defmodule Vutuv.Reports do
   alias Vutuv.Fediverse.FollowerPrune
   alias Vutuv.Moderation
   alias Vutuv.Notifications.Emailer
+  alias Vutuv.PeopleCounter
   alias Vutuv.Posts.{Post, PostBookmark, PostLike, PostRepost}
   alias Vutuv.Repo
   alias Vutuv.Reports.DailyReport
@@ -146,6 +147,7 @@ defmodule Vutuv.Reports do
     if DailyReport.all_zero?(report) do
       :skipped
     else
+      report = %{report | people_total: PeopleCounter.count()}
       report |> Emailer.daily_report_email() |> Emailer.deliver()
       {:ok, report}
     end

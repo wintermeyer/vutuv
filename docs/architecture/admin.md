@@ -428,9 +428,11 @@ itself for the next **00:05 Berlin** and mails the previous day's report to the
 operator through the `Emailer` chokepoint (`daily_report_email/1`), **skipping
 any day whose every metric is zero**.
 
-The email **subject lists only the non-zero numbers** (e.g. "vutuv Tagesbericht
-20.06.2026: 5 Registrierungen, 12 Beiträge, 1 eingefrorenes Konto"), so the
-day's signal is readable at a glance.
+The email **subject leads with three fixed figures**, short enough for a phone's
+inbox list: new accounts, the top bar's people total (`Vutuv.PeopleCounter`, as
+of sending) and posts, e.g. "5 neu · 60.023 gesamt · 12 Posts · vutuv
+20.06.2026". The preview line below it (`DailyReport.email_preheader/1`) lists
+the other non-zero metrics.
 
 Beyond the counts, every metric carries a capped **detail list**
 (`DailyReport.detail_limit/0` = 25 rows, oldest first) so the report names *who*

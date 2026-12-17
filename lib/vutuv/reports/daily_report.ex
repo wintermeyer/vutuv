@@ -22,6 +22,8 @@ defmodule Vutuv.Reports.DailyReport do
   `Vutuv.Reports.DailyReporter`.
   """
 
+  alias VutuvWeb.UI
+
   # How many sample rows each metric carries in `details`. The email lists up
   # to this many entries per metric and notes "… und N weitere" beyond it, so
   # a busy day stays a readable overview rather than a wall of every like.
@@ -43,6 +45,10 @@ defmodule Vutuv.Reports.DailyReport do
     thaws: 0,
     spam_removals: 0,
     link_spam_freezes: 0,
+    # The top bar's people total. Not a figure of `date` but of the moment the
+    # mail is built, so only `Vutuv.Reports.deliver_daily_email/1` fills it and
+    # the admin page for a past day never shows it.
+    people_total: nil,
     # Per-metric sample lists keyed by the metric atom (see the moduledoc); the
     # element shape varies by metric and is normalized in `VutuvWeb.ReportDetails`.
     details: %{}
@@ -63,13 +69,14 @@ defmodule Vutuv.Reports.DailyReport do
           thaws: non_neg_integer(),
           spam_removals: non_neg_integer(),
           link_spam_freezes: non_neg_integer(),
+          people_total: non_neg_integer() | nil,
           details: %{optional(atom()) => list()}
         }
 
   @doc "How many sample rows each metric's `details` list holds at most."
   def detail_limit, do: @detail_limit
 
-  # Each metric with its German singular/plural label, in subject order. The
+  # Each metric with its German singular/plural label, in report order. The
   # report email is German-only, so the labels live here rather than in gettext.
   # This list also drives total/1 and all_zero?/1, so a new metric is added in
   # exactly one place.
@@ -102,24 +109,52 @@ defmodule Vutuv.Reports.DailyReport do
   def all_zero?(%__MODULE__{} = report), do: total(report) == 0
 
   @doc """
-  The German email subject: the date followed by a comma-separated summary of
-  only the metrics that are non-zero, so the operator reads the numbers that
-  actually matter that day (the zero ones are left out). Falls back to the bare
-  "Tagesbericht <date>" if nothing happened (that day is never mailed anyway).
+  The German email subject, read in the iPhone's inbox list without opening the
+  mail. That list cuts a subject after some 35 characters, so the three figures
+  the operator wants lead it and stand there even at zero, in a fixed order:
+  new accounts, the people total from the top bar, posts. The date and the name
+  of the thing come last, where being cut off costs nothing.
+
+  The total is left out while it is unknown (`people_total` is nil, or 0 because
+  `Vutuv.PeopleCounter` has not been seeded yet).
   """
   def email_subject(%__MODULE__{} = report) do
-    date = Calendar.strftime(report.date, "%d.%m.%Y")
+    [
+      "#{number(report.registrations)} neu",
+      people_total?(report) && "#{number(report.people_total)} gesamt",
+      "#{number(report.posts)} #{if report.posts == 1, do: "Post", else: "Posts"}",
+      "vutuv #{german_date(report)}"
+    ]
+    |> Enum.filter(& &1)
+    |> Enum.join(" · ")
+  end
 
+  @doc """
+  The inbox preview line under the subject: every other non-zero metric, so the
+  two lines together are the whole day. Names the report when there is nothing
+  to add.
+  """
+  def email_preheader(%__MODULE__{} = report) do
     case summary_parts(report) do
-      [] -> "vutuv Tagesbericht #{date}"
-      parts -> "vutuv Tagesbericht #{date}: #{Enum.join(parts, ", ")}"
+      [] -> "Tagesbericht für den #{german_date(report)}"
+      parts -> Enum.join(parts, ", ")
     end
   end
 
+  @doc "Whether the report knows the people total."
+  def people_total?(%__MODULE__{people_total: total}), do: is_integer(total) and total > 0
+
   defp summary_parts(report) do
     for {key, singular, plural} <- @metrics,
+        key not in [:registrations, :posts],
         count = Map.fetch!(report, key),
         count > 0,
-        do: "#{count} #{if count == 1, do: singular, else: plural}"
+        do: "#{number(count)} #{if count == 1, do: singular, else: plural}"
   end
+
+  defp german_date(report), do: Calendar.strftime(report.date, "%d.%m.%Y")
+
+  # The mail is German whatever locale the sending process runs in.
+  defp number(count),
+    do: Gettext.with_locale(VutuvWeb.Gettext, "de", fn -> UI.delimited_count(count) end)
 end

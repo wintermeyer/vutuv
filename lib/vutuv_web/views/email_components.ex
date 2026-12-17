@@ -391,7 +391,7 @@ defmodule VutuvWeb.EmailComponents do
               </td>
             </tr>
             <tr :if={@more > 0}>
-              <td class="email-muted" style={row_label_style()}>… und {@more} weitere</td>
+              <td class="email-muted" style={row_label_style()}>… und {VutuvWeb.UI.delimited_count(@more)} weitere</td>
             </tr>
           </table>
         </td>
