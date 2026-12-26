@@ -22,12 +22,14 @@ defmodule VutuvWeb.RateLimitProxyTest do
   # mints a WebAuthn challenge and answers JSON without sending mail or touching
   # the account tables, and it throttles on the per-IP key alone (no email
   # identity), so it isolates IP scoping through the full endpoint pipeline.
-  defp challenge(conn, forwarded_ip) do
+  defp challenge(conn, forwarded_ip, passed_through \\ []) do
     conn
     # Simulate the loopback proxy hop nginx connects from...
     |> Map.put(:remote_ip, {127, 0, 0, 1})
     # ...carrying the real visitor address in X-Forwarded-For.
     |> put_req_header("x-forwarded-for", forwarded_ip)
+    # nginx writes its own headers first and passes the client's on after them.
+    |> Map.update!(:req_headers, &(&1 ++ passed_through))
     # ConnTest recycles a fresh conn on dispatch and drops X-Forwarded-For; mark
     # it recycled so the header survives (same trick as submit_with_csrf/3).
     |> Plug.Conn.put_private(:phoenix_recycled, true)
@@ -54,5 +56,20 @@ defmodule VutuvWeb.RateLimitProxyTest do
     assert challenge(conn, "203.0.113.30").status == 200
     assert challenge(conn, "8.8.8.8, 203.0.113.30").status == 200
     assert challenge(conn, "203.0.113.30").status == 429
+  end
+
+  # nginx writes X-Forwarded-For and passes everything else through, so any other
+  # address header is the client's own word.
+  for header <- ["x-real-ip", "x-client-ip", "forwarded"] do
+    test "a client-sent #{header} does not buy a fresh budget", %{conn: conn} do
+      attempt = fn n ->
+        value = if unquote(header) == "forwarded", do: "for=9.9.9.#{n}", else: "9.9.9.#{n}"
+        challenge(conn, "203.0.113.40", [{unquote(header), value}])
+      end
+
+      assert attempt.(1).status == 200
+      assert attempt.(2).status == 200
+      assert attempt.(3).status == 429
+    end
   end
 end

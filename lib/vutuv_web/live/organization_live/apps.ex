@@ -44,19 +44,25 @@ defmodule VutuvWeb.OrganizationLive.Apps do
   alias Vutuv.MastodonApi
   alias Vutuv.Organizations
   alias VutuvWeb.Live.InitAssigns
+  alias VutuvWeb.OrganizationLive.ManageGate
 
   @impl true
   def mount(_params, session, socket) do
     socket = InitAssigns.assign_embedded(socket, session)
-    organization = Organizations.get_organization!(session["organization_id"])
 
-    {:ok,
-     socket
-     |> assign(:page_title, gettext("Apps – %{name}", name: organization.name))
-     |> assign(:enabled?, MastodonApi.enabled?())
-     |> assign(:organization, organization)
-     |> assign(:filter, "")
-     |> load_tokens(1)}
+    case ManageGate.allow(socket, session, &Organizations.owner?/2) do
+      {:ok, organization, socket} ->
+        {:ok,
+         socket
+         |> assign(:page_title, gettext("Apps – %{name}", name: organization.name))
+         |> assign(:enabled?, MastodonApi.enabled?())
+         |> assign(:organization, organization)
+         |> assign(:filter, "")
+         |> load_tokens(1)}
+
+      {:refused, socket} ->
+        {:ok, socket}
+    end
   end
 
   @impl true

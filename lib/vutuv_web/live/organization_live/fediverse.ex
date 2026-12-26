@@ -32,7 +32,7 @@ defmodule VutuvWeb.OrganizationLive.Fediverse do
     # The role is re-asked here, not left to the controller that embedded
     # this page — see `VutuvWeb.OrganizationLive.ManageGate`.
     case ManageGate.allow(socket, session, &Organizations.owner?/2) do
-      {:ok, organization} ->
+      {:ok, organization, socket} ->
         {:ok,
          socket
          |> assign(:page_title, gettext("Fediverse – %{name}", name: organization.name))

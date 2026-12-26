@@ -28,7 +28,7 @@ defmodule VutuvWeb.OrganizationLive.Exclusions do
     # The role is re-asked here, not left to the controller that embedded
     # this page — see `VutuvWeb.OrganizationLive.ManageGate`.
     case ManageGate.allow(socket, session, &Organizations.can_manage?/2) do
-      {:ok, organization} ->
+      {:ok, organization, socket} ->
         {:ok,
          socket
          |> assign(:organization, organization)

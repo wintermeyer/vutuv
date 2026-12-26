@@ -74,6 +74,20 @@ defmodule Vutuv.RateLimiter do
       0
   end
 
+  @doc """
+  Takes back one hit recorded in the current window, for a budget that is meant
+  to count failures but has to be spent *before* the outcome is known (otherwise
+  parallel requests all pass the check first). Never goes below zero, and does
+  nothing when the window holds no bucket.
+  """
+  def refund(key, window_ms) when is_integer(window_ms) and window_ms > 0 do
+    window = div(System.system_time(:millisecond), window_ms)
+    :ets.update_counter(@table, {key, window}, {2, -1, 0, 0})
+    :ok
+  rescue
+    ArgumentError -> :ok
+  end
+
   @doc false
   # Test helper: forget every recorded hit.
   def reset do

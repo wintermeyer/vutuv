@@ -62,7 +62,7 @@ defmodule VutuvWeb.OrganizationLive.Feed do
     # The role is re-asked here, not left to the controller that embedded
     # this page — see `VutuvWeb.OrganizationLive.ManageGate`.
     case ManageGate.allow(socket, session, &Organizations.publisher?/2) do
-      {:ok, organization} ->
+      {:ok, organization, socket} ->
         {:ok,
          socket
          |> assign(:organization, organization)

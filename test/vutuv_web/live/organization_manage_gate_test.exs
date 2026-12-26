@@ -36,6 +36,8 @@ defmodule VutuvWeb.OrganizationManageGateTest do
     {VutuvWeb.OrganizationLive.Roles, "owner", "Roles"},
     {VutuvWeb.OrganizationLive.Domains, "owner", "Domains"},
     {VutuvWeb.OrganizationLive.Fediverse, "owner", "Fediverse"},
+    {VutuvWeb.OrganizationLive.FediverseFollowers, "owner", "FediverseFollowers"},
+    {VutuvWeb.OrganizationLive.Apps, "owner", "Apps"},
     {VutuvWeb.OrganizationLive.Exclusions, "owner", "Exclusions"},
     {VutuvWeb.OrganizationLive.Activity, "owner", "Activity"},
     {VutuvWeb.OrganizationLive.Feed, "publisher", "Feed"},
@@ -69,6 +71,66 @@ defmodule VutuvWeb.OrganizationManageGateTest do
       refute renders?(unquote(live_view), organization, member),
              "#{unquote(label)} still served a member whose role was revoked"
     end
+  end
+
+  # The mount is only half of it: a socket that is already open never mounts
+  # again, so every event has to ask too.
+  for {live_view, role, label} <- @managed do
+    test "an open #{label} page refuses events once the #{role} role is gone" do
+      {organization, owner} = active_organization()
+      member = insert_activated_user()
+      {:ok, _} = Organizations.set_roles(organization, member, [unquote(role)], owner)
+      {:ok, view, _html} = mount_managed(unquote(live_view), organization, member)
+
+      {:ok, _} = Organizations.set_roles(organization, member, [], owner)
+
+      # An event no page handles: reaching a page's own `handle_event/3` would
+      # crash the view, so only the gate can answer it with a redirect.
+      assert {:error, {:live_redirect, %{to: to}}} = render_click(view, "no-such-event", %{})
+      assert to == "/organizations/#{organization.slug}"
+    end
+  end
+
+  test "a removed owner cannot delete the page from an open tab" do
+    {organization, owner} = active_organization()
+    member = insert_activated_user()
+    {:ok, _} = Organizations.set_roles(organization, member, ["owner"], owner)
+    {:ok, view, _html} = mount_managed(VutuvWeb.OrganizationLive.Edit, organization, member)
+
+    {:ok, _} = Organizations.set_roles(organization, member, [], owner)
+    render_click(view, "delete_organization", %{})
+
+    assert Organizations.get_organization!(organization.id)
+  end
+
+  # An admin may keep the edit page, so the gate lets them through and the two
+  # owner-only actions on it have to ask for themselves.
+  test "an owner demoted to admin can neither delete the page nor claim its handle" do
+    {organization, owner} = active_organization()
+    member = insert_activated_user()
+    {:ok, _} = Organizations.set_roles(organization, member, ["owner"], owner)
+    {:ok, view, _html} = mount_managed(VutuvWeb.OrganizationLive.Edit, organization, member)
+
+    {:ok, _} = Organizations.set_roles(organization, member, ["admin"], owner)
+    render_click(view, "claim_handle", %{"username" => "taken_by_admin"})
+    assert Organizations.get_organization!(organization.id).username == organization.username
+
+    render_click(view, "delete_organization", %{})
+    assert Organizations.get_organization!(organization.id)
+  end
+
+  test "a removed owner cannot cancel a pending claim from an open tab" do
+    owner = insert_activated_user()
+
+    {:ok, %{organization: organization}} =
+      Organizations.create_pending_organization(owner, valid_organization_attrs(), "dns")
+
+    {:ok, view, _html} = mount_managed(VutuvWeb.OrganizationLive.Show, organization, owner)
+
+    Vutuv.Repo.delete_all(Vutuv.Organizations.OrganizationRole)
+    render_click(view, "cancel_claim", %{})
+
+    assert Organizations.get_organization!(organization.id)
   end
 
   # A real session token, the only identity these LiveViews trust (#1036), so

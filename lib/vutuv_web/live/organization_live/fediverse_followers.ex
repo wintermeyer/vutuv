@@ -39,20 +39,26 @@ defmodule VutuvWeb.OrganizationLive.FediverseFollowers do
   alias Vutuv.Fediverse.Follower
   alias Vutuv.Organizations
   alias VutuvWeb.Live.InitAssigns
+  alias VutuvWeb.OrganizationLive.ManageGate
 
   @impl true
   def mount(_params, session, socket) do
     socket = InitAssigns.assign_embedded(socket, session)
-    organization = Organizations.get_organization!(session["organization_id"])
 
-    {:ok,
-     socket
-     |> assign(:page_title, gettext("Followers – %{name}", name: organization.name))
-     |> assign(:organization, organization)
-     |> assign(:filters, Fediverse.browse_filters(%{}))
-     |> assign(:page, 1)
-     |> assign_totals()
-     |> load_page()}
+    case ManageGate.allow(socket, session, &Organizations.owner?/2) do
+      {:ok, organization, socket} ->
+        {:ok,
+         socket
+         |> assign(:page_title, gettext("Followers – %{name}", name: organization.name))
+         |> assign(:organization, organization)
+         |> assign(:filters, Fediverse.browse_filters(%{}))
+         |> assign(:page, 1)
+         |> assign_totals()
+         |> load_page()}
+
+      {:refused, socket} ->
+        {:ok, socket}
+    end
   end
 
   # The headline count and the server dropdown describe the whole list, whatever

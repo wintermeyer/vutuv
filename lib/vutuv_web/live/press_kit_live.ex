@@ -120,7 +120,7 @@ defmodule VutuvWeb.PressKitLive do
     socket = InitAssigns.assign_embedded(socket, session)
 
     case ManageGate.allow(socket, session, &PressKit.manageable_by?/2) do
-      {:ok, organization} -> {:ok, editor(socket, organization)}
+      {:ok, organization, socket} -> {:ok, editor(socket, organization)}
       {:refused, socket} -> {:ok, socket}
     end
   end

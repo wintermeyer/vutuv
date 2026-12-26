@@ -16,7 +16,8 @@ defmodule Vutuv.LoginCodes do
   Wiring: `Vutuv.Accounts.check_login_code/2` calls `redeem_login_code/2`
   only after the emailed-PIN check failed, so all failure messages, attempt
   counters and lockouts stay exactly the PIN flow's — alternate codes only
-  ever add a success path.
+  ever add a success path. The app's six digits are as guessable as the PIN's,
+  so wrong ones have a daily budget per account here (`totp_failure_limit/0`).
 
     * **TOTP** — one `UserTotp` row per member. `start_totp_enrollment/1`
       mints the secret server-side (it must never ride in the client-readable
@@ -37,10 +38,20 @@ defmodule Vutuv.LoginCodes do
   alias Vutuv.Accounts.User
   alias Vutuv.LoginCodes.ListCode
   alias Vutuv.LoginCodes.UserTotp
+  alias Vutuv.RateLimiter
   alias Vutuv.Repo
 
   # The RFC 6238 time-step; also the clock-drift grace (one previous window).
   @totp_period 30
+
+  # Wrong authenticator codes one account may collect per day. Six digits with two
+  # valid codes at any moment is a guess of 1 in 500,000, so what protects the
+  # factor is how often it may be tried: ten a day leave a patient attacker a
+  # chance below 1 % per year. Per account and not per IP, because addresses are
+  # cheap. The emailed PIN and the one-time list keep working when it is spent,
+  # so nobody can lock a member out by burning it.
+  @totp_failure_limit 10
+  @totp_failure_window_ms :timer.hours(24)
 
   # How many codes a fresh one-time code list holds.
   @list_size 10
@@ -122,12 +133,22 @@ defmodule Vutuv.LoginCodes do
     :ok
   end
 
-  # Login-time TOTP verification: confirmed enrolments only. On success the
-  # verified moment is stored so the same code is refused for the rest of its
-  # window (NimbleTOTP's `since:`).
+  @doc "How many wrong authenticator codes an account may collect per day."
+  def totp_failure_limit, do: @totp_failure_limit
+
+  # Login-time TOTP verification: confirmed enrolments only, within the account's
+  # daily budget of wrong codes. The budget is spent before the code is looked at
+  # and handed back on success, so parallel guesses cannot slip past it. On
+  # success the verified moment is stored so the same code is refused for the
+  # rest of its window (NimbleTOTP's `since:`).
   defp verify_totp(%User{} = user, code) do
+    budget = {:totp_failures, user.id}
+
     with %UserTotp{confirmed_at: %DateTime{}} = totp <- get_totp(user),
+         :ok <- RateLimiter.hit(budget, @totp_failure_limit, @totp_failure_window_ms),
          true <- totp_code_valid?(totp, code) do
+      RateLimiter.refund(budget, @totp_failure_window_ms)
+
       totp
       |> Ecto.Changeset.change(last_used_at: DateTime.utc_now(:second))
       |> Repo.update!()
