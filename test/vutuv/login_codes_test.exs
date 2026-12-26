@@ -20,6 +20,13 @@ defmodule Vutuv.LoginCodesTest do
     pending.secret
   end
 
+  # Six digits that no window near now accepts.
+  defp wrong_totp(secret) do
+    now = System.os_time(:second)
+    valid = for step <- -2..2, do: NimbleTOTP.verification_code(secret, time: now + step * 30)
+    Enum.find(~w(000000 000001 000002 000003 000004 000005), &(&1 not in valid))
+  end
+
   describe "authenticator app (TOTP)" do
     test "enrolment stays pending until the first valid code confirms it" do
       user = insert(:user)
@@ -49,6 +56,36 @@ defmodule Vutuv.LoginCodesTest do
 
       assert :error =
                LoginCodes.redeem_login_code(user, NimbleTOTP.verification_code(pending.secret))
+    end
+
+    test "wrong app codes use up the account's budget, and then a right one is refused" do
+      user = insert(:user)
+      secret = enroll_totp(user)
+      [%{code: list_code} | _] = LoginCodes.generate_list_codes(user)
+
+      for _ <- 1..LoginCodes.totp_failure_limit() do
+        assert :error = LoginCodes.redeem_login_code(user, wrong_totp(secret))
+      end
+
+      assert :error = LoginCodes.redeem_login_code(user, NimbleTOTP.verification_code(secret))
+
+      # The budget belongs to the guessable factor and to this account only.
+      assert {:ok, :list_code} = LoginCodes.redeem_login_code(user, list_code)
+
+      other = insert(:user)
+      other_code = NimbleTOTP.verification_code(enroll_totp(other))
+      assert {:ok, :authenticator} = LoginCodes.redeem_login_code(other, other_code)
+    end
+
+    test "successful app logins do not use up the budget" do
+      user = insert(:user)
+      secret = enroll_totp(user)
+
+      for _ <- 1..(LoginCodes.totp_failure_limit() + 1) do
+        code = NimbleTOTP.verification_code(secret)
+        assert {:ok, :authenticator} = LoginCodes.redeem_login_code(user, code)
+        backdate_last_used(user)
+      end
     end
 
     test "a confirmed app code redeems once and is replay-proof" do

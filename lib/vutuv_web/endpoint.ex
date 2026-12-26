@@ -129,7 +129,11 @@ defmodule VutuvWeb.Endpoint do
   # security email, the per-IP rate limiter) then sees the real visitor address
   # instead of a single shared loopback bucket (issues #799, #837). A no-op in
   # dev/test, where there is no proxy and no forwarded header.
-  plug(RemoteIp)
+  #
+  # Only that one header: by default RemoteIp also reads `X-Real-IP`,
+  # `X-Client-IP` and `Forwarded`, which nginx passes through as the client sent
+  # them, so a new value per request bought a fresh rate-limit budget each time.
+  plug(RemoteIp, headers: ["x-forwarded-for"])
 
   plug(Plug.RequestId)
   plug(Plug.Logger)

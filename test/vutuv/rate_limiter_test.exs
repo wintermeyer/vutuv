@@ -26,6 +26,19 @@ defmodule Vutuv.RateLimiterTest do
   # The hot path goes straight at the table and only builds it from the
   # `ArgumentError` of a missing one, so the table's absence is no longer
   # checked before every hit — these pin what that fallback still owes.
+  test "refund/2 hands one hit back and never goes below zero" do
+    key = {:refund, System.unique_integer()}
+    assert :ok = RateLimiter.refund(key, 60_000)
+
+    assert :ok = RateLimiter.hit(key, 1, 60_000)
+    assert :ok = RateLimiter.refund(key, 60_000)
+    assert :ok = RateLimiter.refund(key, 60_000)
+    assert RateLimiter.peek(key, 60_000) == 0
+
+    assert :ok = RateLimiter.hit(key, 1, 60_000)
+    assert {:error, :rate_limited} = RateLimiter.hit(key, 1, 60_000)
+  end
+
   describe "missing table" do
     setup :bounce_limiter_on_exit
 

@@ -29,16 +29,15 @@ defmodule VutuvWeb.OrganizationLive.Roles do
   alias Vutuv.Accounts.User
   alias Vutuv.Organizations
   alias VutuvWeb.Live.InitAssigns
+  alias VutuvWeb.OrganizationLive.ManageGate
 
   @impl true
   def mount(_params, session, socket) do
     socket = InitAssigns.assign_embedded(socket, session)
-    organization = Organizations.get_organization!(session["organization_id"])
 
-    if Organizations.can_manage_roles?(organization, socket.assigns.current_user) do
-      {:ok, mount_roster(socket, organization)}
-    else
-      {:ok, push_navigate(socket, to: ~p"/organizations/#{organization}")}
+    case ManageGate.allow(socket, session, &Organizations.can_manage_roles?/2) do
+      {:ok, organization, socket} -> {:ok, mount_roster(socket, organization)}
+      {:refused, socket} -> {:ok, socket}
     end
   end
 

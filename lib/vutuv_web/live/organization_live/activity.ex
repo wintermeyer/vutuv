@@ -43,7 +43,7 @@ defmodule VutuvWeb.OrganizationLive.Activity do
     # The role is re-asked here, not left to the controller that embedded
     # this page — see `VutuvWeb.OrganizationLive.ManageGate`.
     case ManageGate.allow(socket, session, &Organizations.can_manage?/2) do
-      {:ok, organization} ->
+      {:ok, organization, socket} ->
         # The marker is read BEFORE it is stamped, or the page would clear its own
         # "new" marks before drawing them and nothing would ever look unread.
         marker = organization.activity_read_at

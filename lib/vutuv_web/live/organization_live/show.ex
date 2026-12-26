@@ -351,7 +351,7 @@ defmodule VutuvWeb.OrganizationLive.Show do
 
   def handle_event("set_method", %{"method" => method}, socket)
       when method in ~w(dns well_known) do
-    if socket.assigns.can_edit? and socket.assigns.pending? do
+    if still?(socket, &Organizations.can_edit_page?/2) and socket.assigns.pending? do
       {:ok, _domain} = Organizations.set_domain_method(socket.assigns.primary_domain, method)
 
       # The old report was about the other method, so it would now be answering
@@ -366,7 +366,7 @@ defmodule VutuvWeb.OrganizationLive.Show do
   end
 
   def handle_event("verify", _params, socket) do
-    if socket.assigns.can_edit? and socket.assigns.pending? do
+    if still?(socket, &Organizations.can_edit_page?/2) and socket.assigns.pending? do
       organization = socket.assigns.organization
       domain = socket.assigns.primary_domain
 
@@ -391,7 +391,7 @@ defmodule VutuvWeb.OrganizationLive.Show do
   # because the event can be forged: an active page is deleted from its edit
   # page's danger zone instead, behind the job-postings guard.
   def handle_event("cancel_claim", _params, socket) do
-    if socket.assigns.owner? and socket.assigns.pending? do
+    if still?(socket, &Organizations.owner?/2) and socket.assigns.pending? do
       {:ok, _} = Organizations.delete_organization(socket.assigns.organization)
 
       {:noreply,
@@ -402,6 +402,11 @@ defmodule VutuvWeb.OrganizationLive.Show do
       {:noreply, socket}
     end
   end
+
+  # A claim's panel is open to anybody who can see the page, so it has no
+  # `ManageGate` in front of it. The assigns are as old as the mount; a role can
+  # be taken away while the tab stays open, so a write asks again.
+  defp still?(%{assigns: assigns}, can?), do: can?.(assigns.organization, assigns.current_user)
 
   # Who the follow belongs to: the page being acted as, else the member. A page
   # can never follow itself, so acting as *this* page falls back to nobody

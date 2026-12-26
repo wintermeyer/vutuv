@@ -364,6 +364,11 @@ server {
 }
 ```
 
+`X-Forwarded-For` is the only header the app reads the visitor's address from.
+`X-Real-IP`, `X-Client-IP` and `Forwarded` are ignored, because a proxy passes
+them on as the client sent them. A proxy that sets only one of those has to set
+`X-Forwarded-For` too, or all visitors share one rate-limit budget.
+
 The app itself does **not** send `Strict-Transport-Security` and does **not**
 enable `Plug.SSL`/`force_ssl`: the blue/green deploy's health gate curls
 `http://127.0.0.1:$PORT/health` on loopback with no `X-Forwarded-Proto`, which

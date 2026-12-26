@@ -1416,8 +1416,9 @@ defmodule Vutuv.Accounts do
   the attempt counters, the lockout and the enumeration-safety of the PIN
   flow are unchanged (an unknown address still reads as a plain wrong PIN).
   A valid alternate code even after the emailed PIN expired or locked out is
-  deliberate — it proves a strong enrolled credential, not a lucky guess
-  (~39-bit codes / a replay-proof TOTP vs the 6-digit PIN the lockout guards).
+  deliberate, so nobody can lock a member out by typing wrong PINs. A list code
+  (~39 bits) is no lucky guess; an authenticator code has six digits like the
+  PIN, so `Vutuv.LoginCodes` gives wrong ones a daily budget per account.
 
   Success is `{:ok, user, factor}`, naming which of the three proved it
   (`"pin"` / `"authenticator"` / `"list_code"`) so the sign-in lands in the

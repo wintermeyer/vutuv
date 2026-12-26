@@ -12,6 +12,14 @@ defmodule VutuvWeb.OrganizationLive.ManageGate do
   `Vutuv.Organizations.set_roles/4` names this attack in its own docstring; only
   `Roles` and `Apps` were re-checking.
 
+  The mount alone is not enough: a socket that stays open never mounts again, so
+  a removed owner could still delete the page from a tab opened beforehand.
+  `allow/3` therefore also puts a `handle_event` hook in front of every event of
+  the page it lets in. Two things the hook does not see, and which must ask for
+  themselves: an event aimed at a LiveComponent, and an action on the page that
+  needs *more* than the page's own predicate (deleting, on the edit page an
+  admin may open too).
+
   The predicate is the caller's, because each page has its own — the same
   function the controller passes, so the two cannot drift into disagreeing about
   who may open a page and who may keep it open.
@@ -30,8 +38,9 @@ defmodule VutuvWeb.OrganizationLive.ManageGate do
   alias Vutuv.Organizations
 
   @doc """
-  `{:ok, organization}` when the socket's viewer still satisfies `can?`, or
-  `{:refused, socket}` carrying the navigation away.
+  `{:ok, organization, socket}` when the socket's viewer still satisfies `can?`,
+  the socket now asking `can?` again before every event, or `{:refused, socket}`
+  carrying the navigation away.
 
   Call it after `VutuvWeb.Live.InitAssigns.assign_embedded/2`, which is what
   resolves the viewer from the session token — the id in the curated map is not
@@ -41,9 +50,20 @@ defmodule VutuvWeb.OrganizationLive.ManageGate do
     organization = Organizations.get_organization!(session["organization_id"])
 
     if can?.(organization, socket.assigns.current_user) do
-      {:ok, organization}
+      {:ok, organization, guard_events(socket, organization, can?)}
     else
-      {:refused, LiveView.push_navigate(socket, to: ~p"/organizations/#{organization}")}
+      {:refused, refuse(socket, organization)}
     end
   end
+
+  defp guard_events(socket, organization, can?) do
+    LiveView.attach_hook(socket, :manage_gate, :handle_event, fn _event, _params, socket ->
+      if can?.(organization, socket.assigns.current_user),
+        do: {:cont, socket},
+        else: {:halt, refuse(socket, organization)}
+    end)
+  end
+
+  defp refuse(socket, organization),
+    do: LiveView.push_navigate(socket, to: ~p"/organizations/#{organization}")
 end

@@ -25,7 +25,7 @@ defmodule VutuvWeb.OrganizationLive.Edit do
     # The role is re-asked here, not left to the controller that embedded
     # this page — see `VutuvWeb.OrganizationLive.ManageGate`.
     case ManageGate.allow(socket, session, &Organizations.can_edit_page?/2) do
-      {:ok, organization} ->
+      {:ok, organization, socket} ->
         current_user = socket.assigns.current_user
         locale = session["locale"] || "en"
 
@@ -138,7 +138,7 @@ defmodule VutuvWeb.OrganizationLive.Edit do
     # The form is owner-gated, but re-check here: an organization admin (not an
     # owner) can reach the edit page, and claiming the global root handle (in
     # the shared /:handle namespace) is owner-only.
-    if socket.assigns.owner? do
+    if still_owner?(socket) do
       case Organizations.claim_handle(socket.assigns.organization, %{"username" => username}) do
         {:ok, organization} ->
           {:noreply,
@@ -179,7 +179,7 @@ defmodule VutuvWeb.OrganizationLive.Edit do
     cond do
       # The button is owner-gated, but re-check here: an organization admin (not
       # an owner) can reach the edit page, and deletion is owner-only.
-      not socket.assigns.owner? ->
+      not still_owner?(socket) ->
         {:noreply,
          put_flash(socket, :error, gettext("You are not allowed to delete this organization."))}
 
@@ -205,6 +205,11 @@ defmodule VutuvWeb.OrganizationLive.Edit do
 
   @impl true
   def handle_info(_message, socket), do: {:noreply, socket}
+
+  # Asked again rather than read from `@owner?`, which is as old as the mount: an
+  # owner demoted to admin keeps this page, and `ManageGate` lets them through.
+  defp still_owner?(%{assigns: assigns}),
+    do: Organizations.owner?(assigns.organization, assigns.current_user)
 
   # First field error on the handle changeset, translated for display.
   defp handle_error_message(changeset) do

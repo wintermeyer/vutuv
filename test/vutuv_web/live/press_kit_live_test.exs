@@ -1156,8 +1156,9 @@ defmodule VutuvWeb.PressKitLiveTest do
              )
     end
 
-    # Both of these are the same hole seen twice: `ManageGate` asks the role at
-    # **mount**, and an editor is open for as long as the tab is. While the kit's
+    # Both of these are the same hole seen twice: an editor is open for as long
+    # as the tab is, so the role `ManageGate` asked at **mount** can be gone by
+    # the next click; it now asks on every event as well. While the kit's
     # owner was the viewer, resolving a picture out of `owned/2` was itself the
     # viewer check; with a page it no longer is, so every event has to re-ask.
     test "an edit by somebody whose role was withdrawn is refused, not a crash", %{
@@ -1172,14 +1173,16 @@ defmodule VutuvWeb.PressKitLiveTest do
 
       {:ok, _} = Vutuv.Organizations.set_roles(organization, publisher, [], owner)
 
-      # `PressKit.update/3` answers `{:error, :forbidden}`, which is not a
-      # changeset — the handler used to hand it to `first_error/1` and take the
-      # socket down with a FunctionClauseError. A refused write leaves the
-      # picture as it was, exactly as a refused move or reorder does.
-      render_click(live, "save", %{"picture_id" => photo.id, "picture" => %{"credit" => "theirs"}})
+      # The gate answers before the handler does: the picture stays as it was
+      # and the page sends its former publisher to the public one.
+      assert {:error, {:live_redirect, %{to: to}}} =
+               render_click(live, "save", %{
+                 "picture_id" => photo.id,
+                 "picture" => %{"credit" => "theirs"}
+               })
 
+      assert to == "/organizations/#{organization.slug}"
       assert Repo.get!(ImageRow, photo.id).credit == "Foto: Ada King"
-      assert render(live) =~ "data-press-picture"
     end
 
     test "a withdrawn role cannot remove a picture", %{
